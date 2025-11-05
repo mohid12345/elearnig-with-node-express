@@ -50,8 +50,8 @@ adminRouter.post("/delete-category/:categoryId",adminMiddleware.verifyAdmin, cat
 adminRouter.get("/course-list",adminMiddleware.verifyAdmin, courseControll.getCourseList)
 adminRouter.get("/add-course",adminMiddleware.verifyAdmin, courseControll.getAddCourse)
 
-//Coures add & update
-adminRouter.post("/postadd-course",adminMiddleware.verifyAdmin, uploads, courseControll.postCourse)
+//Courses add & update - single submit process (similar to creator side)
+adminRouter.post("/postadd-course",adminMiddleware.verifyAdmin, fileUpload(), cloudinaryUploadMiddleware('courseVid'), courseControll.postCourse)
 adminRouter.post("/postadd-course-video",adminMiddleware.verifyAdmin,fileUpload(), cloudinaryUploadMiddleware('courseVid'), courseControll.postCourseVideo)
 //we are using expresss fileUpload methos for uploading vidoe. and it cant be set with
 // app.use( )  method globallly, then imgupload wont work

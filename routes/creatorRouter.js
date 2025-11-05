@@ -50,7 +50,8 @@ creatorRouter.get("/creatorDashboard",creatorMiddleware.verifyCreator,creatorMid
 creatorRouter.get("/creatorUpload",creatorMiddleware.verifyCreator,creatorMiddleware.checkBlockedStatus,creatorCourseController.getCreatorUpload)
 creatorRouter.get("/creator-course-list",creatorMiddleware.verifyCreator,creatorMiddleware.checkBlockedStatus, creatorCourseController.getCourseList)
 // creatorRouter.get("creator-add-course",creatorMiddleware.verifyCreator,creatorMiddleware.checkBlockedStatus, creatorCourseController.getAddCourse)
-creatorRouter.post("/postadd-course",creatorMiddleware.verifyCreator,creatorMiddleware.checkBlockedStatus, uploads, creatorCourseController.postCourse)
+// Use fileUpload for both images and videos, with cloudinary middleware for videos
+creatorRouter.post("/postadd-course",creatorMiddleware.verifyCreator,creatorMiddleware.checkBlockedStatus, fileUpload(),cloudinaryUploadMiddleware('courseVid'), creatorCourseController.postCourse)
 creatorRouter.post("/postadd-course-video",creatorMiddleware.verifyCreator,creatorMiddleware.checkBlockedStatus,fileUpload(),cloudinaryUploadMiddleware('courseVid'),creatorCourseController.postCourseVideo)
 creatorRouter.get("/delete-course/:courseId",creatorMiddleware.verifyCreator,creatorMiddleware.checkBlockedStatus, creatorCourseController.deleteCourse);
 creatorRouter.get("/edit-course/:courseId",creatorMiddleware.verifyCreator,creatorMiddleware.checkBlockedStatus, creatorCourseController.editCourse)

@@ -1,5 +1,6 @@
 const adminCollection = require("../../models/adminSchema");
 const categoryCollection = require("../../models/category");
+const mongoose = require("mongoose");
 
 //render catagory page with data
 module.exports.getCategory = async (req, res) => {
@@ -8,52 +9,88 @@ module.exports.getCategory = async (req, res) => {
         res.render("admin-categorylist", { categories });
     } catch (error) {
         console.error(error);
+        res.status(500).render("admin-categorylist", { 
+            categories: [], 
+            error: "Error loading categories. Please try again." 
+        });
     }
 };
 
 // adding catagory data
 module.exports.postCategory = async (req, res) => {
     try {
-        const catgName = req.body.catgName;
-        console.log(catgName);
-        const categorydata = await categoryCollection.findOne({ catgName: catgName });
-        if (categorydata) {
-            // res.status(409).json({ success: false, message: "Category already exists" });
-             res.status(409).json({ success: false, message: "Category already exists" });
-        } else {
-            await categoryCollection.create({
-                catgName: catgName,
-                catgDiscription: req.body.catgDiscription,
-            });
-            const categories = await categoryCollection.find();
-            res.status(200).json({ success: true, message: "Category added successfully", categories });
+        // Validation
+        if (!req.body.catgName || req.body.catgName.trim() === '') {
+            return res.status(400).json({ success: false, message: "Category name is required" });
         }
+
+        const catgName = req.body.catgName.trim();
+        const categorydata = await categoryCollection.findOne({ catgName: catgName });
+        
+        if (categorydata) {
+            return res.status(409).json({ success: false, message: "Category already exists" });
+        }
+        
+        await categoryCollection.create({
+            catgName: catgName,
+            catgDiscription: req.body.catgDiscription || '',
+        });
+        
+        const categories = await categoryCollection.find();
+        res.status(200).json({ success: true, message: "Category added successfully", categories });
     } catch (error) {
-        console.error(error);
+        console.error("Error in postCategory:", error);
         res.status(500).json({ success: false, message: "Internal Server Error" });
     }
 };
 
 // render edit category data page
 module.exports.editCategory = async (req, res) => {
-    const category = req.params.categoryId;
-    const categorydata = await categoryCollection.findById({ _id: category });
-    res.render("admin-editcategory", { categorydata });
+    try {
+        const category = req.params.categoryId;
+        if (!category || !mongoose.Types.ObjectId.isValid(category)) {
+            return res.status(400).redirect("/admin/category-list");
+        }
+        
+        const categorydata = await categoryCollection.findById(category);
+        if (!categorydata) {
+            return res.status(404).redirect("/admin/category-list");
+        }
+        
+        res.render("admin-editcategory", { categorydata });
+    } catch (error) {
+        console.error("Error in editCategory:", error);
+        res.status(500).redirect("/admin/category-list");
+    }
 };
 
 // update category
 module.exports.updateCategory = async (req, res) => {
     try {
         const categoryId = req.params.categoryId;
-        // console.log(categoryId)
-        const catagory = await categoryCollection.findById(categoryId);
-        catagory.catgName = req.body.catgName;
-        catagory.catgDiscription = req.body.catgDiscription;
-        await catagory.save();
-        // res.render("admin-editcategory")
+        
+        // Validation
+        if (!req.body.catgName || req.body.catgName.trim() === '') {
+            return res.status(400).redirect("/admin/category-list");
+        }
+        
+        if (!mongoose.Types.ObjectId.isValid(categoryId)) {
+            return res.status(400).redirect("/admin/category-list");
+        }
+        
+        const category = await categoryCollection.findById(categoryId);
+        if (!category) {
+            return res.status(404).redirect("/admin/category-list");
+        }
+        
+        category.catgName = req.body.catgName.trim();
+        category.catgDiscription = req.body.catgDiscription || '';
+        await category.save();
+        
         res.redirect("/admin/category-list");
     } catch (error) {
-        console.error(error);
+        console.error("Error in updateCategory:", error);
+        res.status(500).redirect("/admin/category-list");
     }
 };
 

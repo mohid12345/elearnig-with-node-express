@@ -1,6 +1,8 @@
 const categoryCollection = require("../../models/category")
 const courseCollection = require("../../models/course")
 const multer = require("multer")
+const fs = require("fs")
+const path = require("path")
 
 module.exports.getCreatorUpload = async (req, res) => {
   try {
@@ -12,78 +14,112 @@ module.exports.getCreatorUpload = async (req, res) => {
   }
 };
 
-// adding course
-let courseId;
+// Combined course upload - single submit process
 module.exports.postCourse = async (req, res) => {
   try {
-      if (req.files) {
-          const courseImg = req.files;
-          let arr = [];
-          courseImg.forEach((element) => {
-              arr.push({ name: element.filename, path: element.path });
-          });
-          const imageIds = arr.map((courseImg) => courseImg.path);
-
-          const newCourse = await courseCollection.create({
-              courseName: req.body.courseName,
-              courseDiscription: req.body.courseDiscription,
-              courseRequirements: req.body.courseRequirements,
-              courseForwho: req.body.courseForwho,
-              courseCategory: req.body.courseCategory,
-              courseAuthor: req.body.courseAuthor,
-              courseAmount: req.body.courseAmount,
-              courseDuration: req.body.courseDuration,
-              courseLessonNos: req.body.courseLessonNos,
-              courseImg: imageIds,
-          });
-          courseId = newCourse._id;
-
-          res.status(200);
-      } else {
-          res.status(400).send("No images selected for upload");
+      // Validate required fields
+      if (!req.body.courseName || !req.body.courseDiscription || !req.body.courseCategory || 
+          !req.body.courseAuthor || !req.body.courseAmount || !req.body.courseDuration || 
+          !req.body.courseLessonNos) {
+          return res.status(400).json({ success: false, message: 'Please fill all required fields' });
       }
+
+      let imageIds = [];
+      
+      // Handle images - can come from multer (req.files array) or express-fileupload (req.files.courseImg)
+      if (req.files) {
+          // Check if it's multer format (array) or express-fileupload format (object)
+          if (Array.isArray(req.files)) {
+              // Multer format
+              req.files.forEach((element) => {
+                  imageIds.push(element.path);
+              });
+          } else if (req.files.courseImg) {
+              // express-fileupload format - save images to uploads folder
+              const courseImgFiles = Array.isArray(req.files.courseImg) ? req.files.courseImg : [req.files.courseImg];
+              const uploadsDir = path.join(__dirname, '../../uploads');
+              
+              // Ensure uploads directory exists
+              if (!fs.existsSync(uploadsDir)) {
+                  fs.mkdirSync(uploadsDir, { recursive: true });
+              }
+
+              for (const file of courseImgFiles) {
+                  const fileName = file.name || `course_${Date.now()}_${Math.random().toString(36).substring(7)}.${file.mimetype.split('/')[1]}`;
+                  const filePath = path.join(uploadsDir, fileName);
+                  await file.mv(filePath);
+                  imageIds.push(`uploads/${fileName}`);
+              }
+          }
+      }
+
+      if (imageIds.length === 0) {
+          return res.status(400).json({ success: false, message: 'Please upload course thumbnail images' });
+      }
+
+      // Create course with details
+      const newCourse = await courseCollection.create({
+          courseName: req.body.courseName,
+          courseDiscription: req.body.courseDiscription,
+          courseRequirements: req.body.courseRequirements || '',
+          courseForwho: req.body.courseForwho || '',
+          courseCategory: req.body.courseCategory,
+          courseAuthor: req.body.courseAuthor,
+          courseAmount: req.body.courseAmount,
+          courseDuration: req.body.courseDuration,
+          courseLessonNos: req.body.courseLessonNos,
+          courseImg: imageIds,
+      });
+
+      const courseId = newCourse._id;
+
+      // Process videos if uploaded (from cloudinary middleware)
+      if (req.cloudinaryVideoUrls && req.cloudinaryVideoUrls.length > 0) {
+          const videoUrls = req.cloudinaryVideoUrls;
+          videoUrls.forEach((url) => {
+              newCourse.courseVid.push({ url });
+          });
+          await newCourse.save();
+      }
+
+      return res.status(200).json({ 
+          success: true, 
+          message: 'Course created successfully', 
+          courseId: courseId 
+      });
   } catch (error) {
-      console.log(error);
-      res.status(500).send("Internal Server Error");
+      console.error(error);
+      return res.status(500).json({ success: false, message: 'Internal Server Error: ' + error.message });
   }
 };
 
-//video posting by creator test 1
+// Keep postCourseVideo for backward compatibility (optional)
 module.exports.postCourseVideo = async (req, res) => {
   try {
-      if (courseId) {
-          console.log(courseId);
-          if (req.files) {
-              const videoUrls = req.cloudinaryVideoUrls; // Fix the property name
-              console.log("urls are: ", videoUrls);
+      const courseId = req.body.courseId || req.query.courseId;
+      if (!courseId) {
+          return res.status(400).json({ success: false, message: 'Course ID is required' });
+      }
 
-              const course = await courseCollection.findById(courseId);
+      if (req.files && req.cloudinaryVideoUrls) {
+          const videoUrls = req.cloudinaryVideoUrls;
+          const course = await courseCollection.findById(courseId);
 
-              if (course) {
-                  // Assuming courseVid is an array in your schema
-                  videoUrls.forEach((url) => {
-                      course.courseVid.push({ url });
-                  });
-
-                  await course.save();
-
-                  // res.status(200);
-                  return res.status(200).json({ success: true, message: 'Videos uploaded successfully' });
-                  // res.status(200).send("Videos uploaded successfully");
-                  const coursedata = await courseCollection.find();
-                  res.render("creator-course-list", { coursedata });
-              } else {
-                  res.status(404).json({ success: false, message: 'No videos uploaded accessable' });
-              }
+          if (course) {
+              videoUrls.forEach((url) => {
+                  course.courseVid.push({ url });
+              });
+              await course.save();
+              return res.status(200).json({ success: true, message: 'Videos uploaded successfully' });
           } else {
-              return res.status(400).json({ success: false, message: 'No videos uploaded' });
+              return res.status(404).json({ success: false, message: 'Course not found' });
           }
       } else {
-          return res.status(400).json({ success: false, message: 'Invalid courseId' });
+          return res.status(400).json({ success: false, message: 'No videos uploaded' });
       }
   } catch (error) {
       console.error(error);
-      res.status(500).json({ success: false, message: 'Internal server error' });
+      return res.status(500).json({ success: false, message: 'Internal server error' });
   }
 };
 

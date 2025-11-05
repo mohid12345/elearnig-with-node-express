@@ -51,6 +51,10 @@ const courseSchema = new mongoose.Schema ({
         require: true,
         type: Array,
     },
+    creatorEmail:{
+        require: false,
+        type: String,
+    },
 });
 
 const courseCollection = mongoose.model("courseCollection", courseSchema);

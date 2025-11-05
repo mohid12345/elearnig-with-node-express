@@ -185,9 +185,21 @@
                             <div id="courseCategoryError" class="error-message text-danger"></div>
                         </div>
                         <div class="form-group">
-                            <label for="brand">Author</label>
+                            <label for="selectedCreator">Select Creator (Optional)</label>
+                            <select class="form-control" id="selectedCreator" name="selectedCreator" onchange="handleCreatorChange()">
+                                <option value="none">No Creator (Manual Entry)</option>
+                                <% if (creators && creators.length > 0) { %>
+                                    <% creators.forEach(creator => {%>
+                                    <option value="<%= creator._id %>"><%= creator.creatorName %> (<%= creator.email %>)</option>
+                                    <%}) %>
+                                <% } %>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="brand">Author Name</label>
                             <input type="text" class="form-control" id="courseAuthor" name="courseAuthor" />
                             <div id="courseAuthorError" class="error-message text-danger"></div>
+                            <small class="form-text text-muted">Enter author name manually, or select a creator above</small>
                         </div>
                         <div class="form-group">
                             <label for="amount">Regular Price (in Rupees)</label>
@@ -233,30 +245,20 @@
                                 multiple
                                 required
                                 onchange="previewImage()"
-
-
                             /> 
                         </div>
                         <span id="thumbnailPreview" class="thumbnail-preview"></span>
-                        
-                        <button type="submit" class="btn btn-primary">Submit Details</button>
-                    </form>
-                   
-<!-- 
-                    <form action="/admin/postadd-course-video" method="post" enctype="multipart/form-data">
-                        <div id="videoFieldsContainer"></div>
-                        <button type="submit" id="addVideoButton" class="btn btn-primary">Add Video</button>
 
-                    </form> -->
-                    <form action="/admin/postadd-course-video" method="post" enctype="multipart/form-data">
-                        <div id="courseContainer">
-                        <input type="file" id="courseVid" name="courseVid" accept="video/mp4,video/x-m4v,video/*,mp4" multiple required>
-                            
+                        <hr />
+
+                        <div class="form-group my-3">
+                            <label for="courseVid">Course Videos</label>
+                            <div id="courseContainer">
+                                <!-- Video fields will be dynamically added here -->
+                            </div>
                         </div>
-                        <div id="videoFieldsContainer"></div>
 
-
-                        <button type="submit" class="btn btn-primary">Add Video</button>
+                        <button type="submit" class="btn btn-primary" id="submitBtn">Submit Course</button>
                     </form>
 
 
@@ -307,6 +309,29 @@
 }
 </script>
   
+<!-- Handle creator selection -->
+<script>
+    function handleCreatorChange() {
+        const creatorSelect = document.getElementById("selectedCreator");
+        const authorInput = document.getElementById("courseAuthor");
+        
+        if (creatorSelect.value !== "none") {
+            // Get creator name from selected option text
+            const selectedOption = creatorSelect.options[creatorSelect.selectedIndex];
+            const creatorText = selectedOption.text;
+            // Extract creator name (before the email part)
+            const creatorName = creatorText.split(" (")[0];
+            authorInput.value = creatorName;
+            authorInput.disabled = true;
+        } else {
+            authorInput.disabled = false;
+            if (!authorInput.value) {
+                authorInput.value = "";
+            }
+        }
+    }
+</script>
+
 <!-- for dynamic multiple video start -->
 <script>
     // Wait for the document to be ready
@@ -316,14 +341,23 @@
         const courseContainer = document.getElementById("courseContainer");
 
         function addVideoField() {
-            const numOfLessons = parseInt(courseLessonNos.value, 10);
+            const numOfLessons = parseInt(courseLessonNos.value, 10) || 1;
             courseContainer.innerHTML = ""; //clearing field
-            for (let i = 1; i <= numOfLessons; i++) { //make new fields
+            
+            if (numOfLessons > 0) {
+                const videoLabel = document.createElement("label");
+                videoLabel.textContent = "Upload Course Videos (Optional)";
+                videoLabel.className = "form-label";
+                courseContainer.appendChild(videoLabel);
+            }
+            
+            for (let i = 1; i <= numOfLessons; i++) {
+                //make new fields
                 const videoField = document.createElement("div");
-                videoField.className = "form-group my-3";
+                videoField.className = "form-group my-2";
                 videoField.innerHTML = `
-                    <label for="video">Lesson ${i} Video</label> &nbsp;
-                    <input type="file" class="form-control" name="courseVid" accept="video/mp4,video/x-m4v,video/*,mp4">
+                    <label for="video${i}">Lesson ${i} Video</label>
+                    <input type="file" class="form-control" id="video${i}" name="courseVid" accept="video/mp4,video/x-m4v,video/*,mp4">
                 `;
                 courseContainer.appendChild(videoField);
             }
@@ -338,48 +372,62 @@
 
 <!-- //sweetalert2 script -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-                    <script>
-                        document.addEventListener("DOMContentLoaded", function () {
-                            const form = document.querySelector("form"); // Adjust the selector based on your form structure
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<!-- Single form submission handler -->
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const form = document.querySelector("form[action='/admin/postadd-course']");
+        const submitBtn = document.getElementById("submitBtn");
+
+        form.addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            // Show loading state
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Uploading...";
+
+            try {
+                const formData = new FormData(form);
                 
-                            form.addEventListener("submit", async function (event) {
-                                event.preventDefault();
-                
-                                // Your existing form submission code
-                
-                                // Assuming you're using Fetch API for AJAX requests
-                                try {
-                                    const response = await fetch("/admin/postadd-course", {
-                                        method: "POST",
-                                        body: new FormData(form),
-                                    });
-                
-                                    const responseData = await response.json();
-                
-                                    if (response.ok) {
-                                        // Display success message using Swal
-                                        Swal.fire({
-                                            icon: "success",
-                                            title: "Success",
-                                            text: responseData.message,
-                                        });
-                
-                                        // You can also access courseId if needed: responseData.courseId
-                                    } else {
-                                        // Display an error message using Swal
-                                        Swal.fire({
-                                            icon: "error",
-                                            title: "Error",
-                                            text: responseData.message,
-                                        });
-                                    }
-                                } catch (error) {
-                                    console.error("Error:", error);
-                                }
-                            });
-                        });
-                    </script>
+                const response = await fetch("/admin/postadd-course", {
+                    method: "POST",
+                    body: formData,
+                });
+
+                const responseData = await response.json();
+
+                if (response.ok) {
+                    Swal.fire({
+                        icon: "success",
+                        title: "Success!",
+                        text: responseData.message || "Course created successfully",
+                        confirmButtonText: "OK"
+                    }).then(() => {
+                        window.location.href = "/admin/course-list";
+                    });
+                } else {
+                    Swal.fire({
+                        icon: "error",
+                        title: "Error",
+                        text: responseData.message || "Failed to create course. Please try again.",
+                    });
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = "Submit Course";
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                Swal.fire({
+                    icon: "error",
+                    title: "Error",
+                    text: "An error occurred. Please try again.",
+                });
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Submit Course";
+            }
+        });
+    });
+</script>
 
                     <!-- VIDEO SECTION END -->
                 </div>
@@ -436,43 +484,6 @@
 
 <!-- Add an empty container div for dynamically generated video fields -->
 <!-- 
-<!-- for video form submit sweetalert2  start-->
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        const secondForm = document.querySelector("form[action ='/admin/postadd-course-video']");
-        const courseContainer = document.getElementById("courseContainer");
-
-        secondForm.addEventListener("submit", async function(event) {
-            event.preventDefault();
-            //form2 submissiton via fetch method
-            try{
-                const response = await fetch("/admin/postadd-course-video", {
-                    method: "POST",
-                    body: new FormData(secondForm),
-                });
-                const responseData = await response.json();
-
-                if(response.ok) {
-                    Swal.fire({
-                        icon: "success",
-                        title: "Success",
-                        text: responseData.message,
-                    }).then(() => {
-                        window.location.href = "/admin/course-list";
-                    });
-                } else {
-                    Swal.fire({
-                        icon: "error",
-                        title: "Error",
-                        text: responseData.message,
-                    });
-                }
-            } catch(error){
-                console.error("Error:", error);
-            }
-        });
-    });
-</script>
 
 <!-- form1 validation -->
 <script>

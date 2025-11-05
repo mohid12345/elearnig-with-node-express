@@ -65,7 +65,7 @@ module.exports.postCreatorLogin = async (req, res) => {
 //     res.redirect("/creator/creatorLogin")
 // }
 module.exports.creatorLogout = (req, res) => {
-    res.clearcookie("token1");
-    res.clearcookie("loggedIn1");
-    res.redirect("/creatorLogin");
+    res.clearCookie("token1");
+    res.clearCookie("loggedIn1");
+    res.redirect("/creator/creatorLogin");
 };

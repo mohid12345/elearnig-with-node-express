@@ -32,23 +32,38 @@ module.exports.getOrdermanage = async(req,res) => {
 // dispatch order
 module.exports.dispatchOrder = async(req,res) => {
   try{
-    const orderId = req.query.orderId
+    const orderId = req.query.orderId || req.body.orderId
+    if (!orderId) {
+      return res.status(400).json({success: false, message: "Order ID is required"})
+    }
+    
     const orderData = await orderCollection.findById(orderId)
+    if (!orderData) {
+      return res.status(404).json({success: false, message: "Order not found"})
+    }
 
     orderData.orderStatus = "Shipped";
     await orderData.save();
 
-    res.status(200).json({message: "The order is shipped"})
+    res.status(200).json({success: true, message: "The order is shipped"})
   }catch(error){
-    console.error("Error:", error)
+    console.error("Error in dispatchOrder:", error)
+    res.status(500).json({success: false, message: "Internal server error"})
   }
 }
 
 // deliver order
 module.exports.deliverOrder = async(req,res) => {
   try{
-    const orderId = req.query.orderId
+    const orderId = req.query.orderId || req.body.orderId
+    if (!orderId) {
+      return res.status(400).json({success: false, message: "Order ID is required"})
+    }
+    
     const orderData = await orderCollection.findById(orderId)
+    if (!orderData) {
+      return res.status(404).json({success: false, message: "Order not found"})
+    }
 
     orderData.orderStatus = "Delivered";
     orderData.paymentStatus = "Success";
@@ -61,17 +76,26 @@ module.exports.deliverOrder = async(req,res) => {
 
     await orderData.save();
 
-    res.status(200).json({message: "The order is delivered"})
+    res.status(200).json({success: true, message: "The order is delivered"})
   }catch(error){
-    console.error("Error:", error)
+    console.error("Error in deliverOrder:", error)
+    res.status(500).json({success: false, message: "Internal server error"})
   }
 }
 
 // cancel order
 module.exports.cancelOrder = async(req,res) => {
   try{
-    const orderId = req.query.orderId;
+    const orderId = req.query.orderId || req.body.orderId;
+    if (!orderId) {
+      return res.status(400).json({success: false, message: "Order ID is required"})
+    }
+    
     const orderData = await orderCollection.findById(orderId);
+    if (!orderData) {
+      return res.status(404).json({success: false, message: "Order not found"})
+    }
+    
     const courseIds = orderData.courses.map((course) => course.courseId);
     const courseData = await courseCollection.find({_id: { $in: courseIds }});
 
@@ -82,22 +106,23 @@ module.exports.cancelOrder = async(req,res) => {
         orderCourse.courseId.equals(course._id)
       );
 
-      // Update courseStock based on the order quantity
-      course.courseStock += orderCourse.quantity;
-
-      // Save the updated course
-      await course.save();
+      if (orderCourse && course.courseStock !== undefined) {
+        // Update courseStock based on the order quantity
+        course.courseStock += orderCourse.quantity || 0;
+        // Save the updated course
+        await course.save();
+      }
     }
 
     // save the order status
     orderData.orderStatus = "Cancelled";
     await orderData.save();
 
-    res.status(200).json({message: "The order is cancelled"})
+    res.status(200).json({success: true, message: "The order is cancelled"})
     
   } catch(error){
-    console.error("Error:", error)
-    res.status(500).json({error: "Error found while cancelling course"});
+    console.error("Error in cancelOrder:", error)
+    res.status(500).json({success: false, message: "Error found while cancelling order"});
   }
 }
 
