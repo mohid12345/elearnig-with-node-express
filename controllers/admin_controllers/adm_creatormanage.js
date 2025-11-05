@@ -1,4 +1,5 @@
 const creatorCollection = require("../../models/creatorSchema")
+const mongoose = require("mongoose")
 
 
 // user manage page
@@ -7,33 +8,54 @@ try {
     const creatorcollection = await creatorCollection.find()
     res.render("admin-creatormanage",{creatorcollection})
 } catch(error) {
-    console.error(error)
+    console.error("Error in getCreator:", error)
+    res.status(500).render("admin-creatormanage", { 
+      creatorcollection: [], 
+      error: "Error loading creators. Please try again." 
+    })
 }
 }
 
 //admin-block creator
 module.exports.blockCreator = async(req,res)=>{
   try{
-const Idcreator = req.params.creatorId
-const newStatus = await creatorCollection.findById({_id:Idcreator})
-const updatedStatus = await creatorCollection.updateOne({_id:Idcreator},{$set:{status:"Block"}})
-res.redirect("/admin/admin-creatormanage")
+    const Idcreator = req.params.creatorId
+    if (!Idcreator || !mongoose.Types.ObjectId.isValid(Idcreator)) {
+      return res.status(400).redirect("/admin/admin-creatormanage")
+    }
+    
+    const creator = await creatorCollection.findById(Idcreator)
+    if (!creator) {
+      return res.status(404).redirect("/admin/admin-creatormanage")
+    }
+    
+    await creatorCollection.updateOne({_id:Idcreator},{$set:{status:"Block"}})
+    res.redirect("/admin/admin-creatormanage")
   }
   catch(error){
-    console.error(error)
+    console.error("Error in blockCreator:", error)
+    res.status(500).redirect("/admin/admin-creatormanage")
   }
 }
 
 //unblock creator
-
 module.exports.unblockCreator = async(req,res)=>{
   try{
-const Idcreator = req.params.creatorId 
-const newStatus = await creatorCollection.findById({_id:Idcreator})
-const updateStatus = await creatorCollection.updateOne({_id: Idcreator},{$set:{status:"unblocked"}})
-res.redirect("/admin/admin-creatormanage")
+    const Idcreator = req.params.creatorId
+    if (!Idcreator || !mongoose.Types.ObjectId.isValid(Idcreator)) {
+      return res.status(400).redirect("/admin/admin-creatormanage")
+    }
+    
+    const creator = await creatorCollection.findById(Idcreator)
+    if (!creator) {
+      return res.status(404).redirect("/admin/admin-creatormanage")
+    }
+    
+    await creatorCollection.updateOne({_id: Idcreator},{$set:{status:"unblocked"}})
+    res.redirect("/admin/admin-creatormanage")
   } catch(error) {
-    console.error(error)
+    console.error("Error in unblockCreator:", error)
+    res.status(500).redirect("/admin/admin-creatormanage")
   }
 }
 

@@ -11,16 +11,14 @@ cloudinary.config({
 
 const cloudinaryUploadMiddleware = (courseVid) => async (req, res, next) => {
     try {
-        // console.log("data 2 is :", req.files);
-        // console.log("data 3 is :", req.files[courseVid]);
-
+        // Make video upload optional - if no videos, continue without error
         if (!req.files || !req.files[courseVid]) {
-            return res.status(400).json({ error: "No file uploaded" });
+            req.cloudinaryVideoUrls = [];
+            return next();
         }
 
         const files = Array.isArray(req.files[courseVid]) ? req.files[courseVid] : [req.files[courseVid]];
         //check req. object contain array with key courseVid and if not array (?) then will be converted to array
-        // console.log("dat 3.1 is : ",files);
 
         const uploadedVideoUrls = [];
 

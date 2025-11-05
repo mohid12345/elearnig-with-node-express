@@ -222,35 +222,16 @@
                         </div>
                         <span id="thumbnailPreview" class="thumbnail-preview"></span>
 
-                        <button type="submit" class="btn btn-primary">Submit Details</button>
-                    </form>
+                        <hr />
 
-                    <!-- 
-                    <form action="/admin/postadd-course-video" method="post" enctype="multipart/form-data">
-                        <div id="videoFieldsContainer"></div>
-                        <button type="submit" id="addVideoButton" class="btn btn-primary">Add Video</button>
-
-                    </form> -->
-                    <!-- <form action="/creator/postadd-course-video" method="post" enctype="multipart/form-data">
                         <div class="form-group my-3">
-                            <label for="video">Course Video</label> &nbsp;
-                            <input type="file" class="form-control" id="courseVid" name="courseVid" accept="video/mp4,video/x-m4v,video/*,mp4" required/>
-                        </div>
-                        <button type="submit" class="btn btn-primary">Add Video</button>
-                    </form> -->
-                    <form action="/creator/postadd-course-video" method="post" enctype="multipart/form-data">
-                        <div id="courseContainer">
-                            <input
-                                type="file"
-                                id="courseVid"
-                                name="courseVid"
-                                accept="video/mp4,video/x-m4v,video/*,mp4"
-                                multiple
-                                required
-                            />
+                            <label for="courseVid">Course Videos</label>
+                            <div id="courseContainer">
+                                <!-- Video fields will be dynamically added here -->
+                            </div>
                         </div>
 
-                        <button type="submit" class="btn btn-primary">Add Video</button>
+                        <button type="submit" class="btn btn-primary" id="submitBtn">Submit Course</button>
                     </form>
 
                     <!-- //sweetalert2 script -->
@@ -291,16 +272,24 @@
                             const courseContainer = document.getElementById("courseContainer");
 
                             function addVideoField() {
-                                const numOfLessons = parseInt(courseLessonNos.value, 10);
+                                const numOfLessons = parseInt(courseLessonNos.value, 10) || 1;
                                 courseContainer.innerHTML = ""; //clearing field
+                                
+                                if (numOfLessons > 0) {
+                                    const videoLabel = document.createElement("label");
+                                    videoLabel.textContent = "Upload Course Videos (Optional)";
+                                    videoLabel.className = "form-label";
+                                    courseContainer.appendChild(videoLabel);
+                                }
+                                
                                 for (let i = 1; i <= numOfLessons; i++) {
                                     //make new fields
                                     const videoField = document.createElement("div");
-                                    videoField.className = "form-group my-3";
+                                    videoField.className = "form-group my-2";
                                     videoField.innerHTML = `
-                    <label for="video">Lesson ${i} Video</label> &nbsp;
-                    <input type="file" class="form-control" name="courseVid" accept="video/mp4,video/x-m4v,video/*,mp4">
-                `;
+                                        <label for="video${i}">Lesson ${i} Video</label>
+                                        <input type="file" class="form-control" id="video${i}" name="courseVid" accept="video/mp4,video/x-m4v,video/*,mp4">
+                                    `;
                                     courseContainer.appendChild(videoField);
                                 }
                             }
@@ -314,69 +303,36 @@
                     <!-- //sweetalert2 script -->
                     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" />
                     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+                    
+                    <!-- Single form submission handler -->
                     <script>
                         document.addEventListener("DOMContentLoaded", function () {
-                            const form = document.querySelector("form"); // Adjust the selector based on your form structure
+                            const form = document.querySelector("form[action='/creator/postadd-course']");
+                            const submitBtn = document.getElementById("submitBtn");
 
                             form.addEventListener("submit", async function (event) {
                                 event.preventDefault();
 
-                                // Your existing form submission code
+                                // Show loading state
+                                submitBtn.disabled = true;
+                                submitBtn.textContent = "Uploading...";
 
-                                // Assuming you're using Fetch API for AJAX requests
                                 try {
+                                    const formData = new FormData(form);
+                                    
                                     const response = await fetch("/creator/postadd-course", {
                                         method: "POST",
-                                        body: new FormData(form),
+                                        body: formData,
                                     });
 
                                     const responseData = await response.json();
 
                                     if (response.ok) {
-                                        // Display success message using Swal
                                         Swal.fire({
                                             icon: "success",
-                                            title: "Success",
-                                            text: responseData.message,
-                                        });
-
-                                        // You can also access courseId if needed: responseData.courseId
-                                    } else {
-                                        // Display an error message using Swal
-                                        Swal.fire({
-                                            icon: "error",
-                                            title: "Error",
-                                            text: responseData.message,
-                                        });
-                                    }
-                                } catch (error) {
-                                    console.error("Error:", error);
-                                }
-                            });
-                        });
-                    </script>
-                    <!-- for video form submit sweetalert2  start-->
-
-                    <script>
-                        document.addEventListener("DOMContentLoaded", function () {
-                            const secondForm = document.querySelector("form[action ='/creator/postadd-course-video']");
-                            const courseContainer = document.getElementById("courseContainer");
-
-                            secondForm.addEventListener("submit", async function (event) {
-                                event.preventDefault();
-                                //form2 submissiton via fetch method
-                                try {
-                                    const response = await fetch("/creator/postadd-course-video", {
-                                        method: "POST",
-                                        body: new FormData(secondForm),
-                                    });
-                                    const responseData = await response.json();
-
-                                    if (response.ok) {
-                                        Swal.fire({
-                                            icon: "success",
-                                            title: "Success",
-                                            text: responseData.message,
+                                            title: "Success!",
+                                            text: responseData.message || "Course created successfully",
+                                            confirmButtonText: "OK"
                                         }).then(() => {
                                             window.location.href = "/creator/creator-course-list";
                                         });
@@ -384,16 +340,24 @@
                                         Swal.fire({
                                             icon: "error",
                                             title: "Error",
-                                            text: responseData.message,
+                                            text: responseData.message || "Failed to create course. Please try again.",
                                         });
+                                        submitBtn.disabled = false;
+                                        submitBtn.textContent = "Submit Course";
                                     }
                                 } catch (error) {
                                     console.error("Error:", error);
+                                    Swal.fire({
+                                        icon: "error",
+                                        title: "Error",
+                                        text: "An error occurred. Please try again.",
+                                    });
+                                    submitBtn.disabled = false;
+                                    submitBtn.textContent = "Submit Course";
                                 }
                             });
                         });
                     </script>
-                    <!-- VIDEO SECTION END -->
 
                     
 <!-- form1 validation -->
