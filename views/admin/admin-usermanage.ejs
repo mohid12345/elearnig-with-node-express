@@ -146,9 +146,9 @@
                                         <td style="width: 15%;"><%= user.status %></td>
                                         <td style="width: 25%;">
                                             <% if(user.status === 'unblocked') { %>
-                                                <a href="/admin/block-user/<%= user._id %>" class="btn btn-primary">Block</a>  
+                                                <a href="/admin/block-user/<%= user._id %>" class="btn btn-primary js-toggle-block" data-user-id="<%= user._id %>">Block</a>  
                                             <% } else if (user.status === 'Block') {%> 
-                                                <a href="/admin/unblock-user/<%= user._id %>" class="btn btn-danger">Unblock</a>
+                                                <a href="/admin/unblock-user/<%= user._id %>" class="btn btn-danger js-toggle-block" data-user-id="<%= user._id %>">Unblock</a>
                                             <%} %>
                                             
                                         </td>
@@ -169,6 +169,45 @@
             $(document).ready(function () {
                 new DataTable('#user', {
                     order: [[0, 'desc']] 
+                });
+
+                $(document).on('click', '.js-toggle-block', function (e) {
+                    e.preventDefault();
+                    var $btn = $(this);
+                    var url = $btn.attr('href');
+                    var $row = $btn.closest('tr');
+                    var $statusCell = $row.find('td').eq(4);
+
+                    $.ajax({
+                        url: url,
+                        method: 'GET',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    }).done(function (resp) {
+                        if (resp && resp.success) {
+                            if (resp.status === 'Block') {
+                                $statusCell.text('Block');
+                                $btn
+                                    .removeClass('btn-primary')
+                                    .addClass('btn-danger')
+                                    .text('Unblock')
+                                    .attr('href', '/admin/unblock-user/' + resp.userId);
+                            } else if (resp.status === 'unblocked') {
+                                $statusCell.text('unblocked');
+                                $btn
+                                    .removeClass('btn-danger')
+                                    .addClass('btn-primary')
+                                    .text('Block')
+                                    .attr('href', '/admin/block-user/' + resp.userId);
+                            }
+                        } else {
+                            alert((resp && resp.message) ? resp.message : 'Operation failed');
+                        }
+                    }).fail(function () {
+                        alert('Request failed. Please try again.');
+                    });
                 });
             });
             </script>
