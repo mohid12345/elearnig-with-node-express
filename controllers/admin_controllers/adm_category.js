@@ -48,18 +48,33 @@ module.exports.postCategory = async (req, res) => {
 module.exports.editCategory = async (req, res) => {
     try {
         const category = req.params.categoryId;
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+        
         if (!category || !mongoose.Types.ObjectId.isValid(category)) {
+            if (isAjax) {
+                return res.status(400).json({ success: false, message: "Invalid category ID" });
+            }
             return res.status(400).redirect("/admin/category-list");
         }
         
         const categorydata = await categoryCollection.findById(category);
         if (!categorydata) {
+            if (isAjax) {
+                return res.status(404).json({ success: false, message: "Category not found" });
+            }
             return res.status(404).redirect("/admin/category-list");
         }
         
+        if (isAjax) {
+            return res.json({ success: true, category: categorydata });
+        }
         res.render("admin-editcategory", { categorydata });
     } catch (error) {
         console.error("Error in editCategory:", error);
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+        if (isAjax) {
+            return res.status(500).json({ success: false, message: "Internal Server Error" });
+        }
         res.status(500).redirect("/admin/category-list");
     }
 };
@@ -68,18 +83,28 @@ module.exports.editCategory = async (req, res) => {
 module.exports.updateCategory = async (req, res) => {
     try {
         const categoryId = req.params.categoryId;
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
         
         // Validation
         if (!req.body.catgName || req.body.catgName.trim() === '') {
+            if (isAjax) {
+                return res.status(400).json({ success: false, message: "Category name is required" });
+            }
             return res.status(400).redirect("/admin/category-list");
         }
         
         if (!mongoose.Types.ObjectId.isValid(categoryId)) {
+            if (isAjax) {
+                return res.status(400).json({ success: false, message: "Invalid category ID" });
+            }
             return res.status(400).redirect("/admin/category-list");
         }
         
         const category = await categoryCollection.findById(categoryId);
         if (!category) {
+            if (isAjax) {
+                return res.status(404).json({ success: false, message: "Category not found" });
+            }
             return res.status(404).redirect("/admin/category-list");
         }
         
@@ -87,9 +112,17 @@ module.exports.updateCategory = async (req, res) => {
         category.catgDiscription = req.body.catgDiscription || '';
         await category.save();
         
+        if (isAjax) {
+            const categories = await categoryCollection.find();
+            return res.json({ success: true, message: "Category updated successfully", categories });
+        }
         res.redirect("/admin/category-list");
     } catch (error) {
         console.error("Error in updateCategory:", error);
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+        if (isAjax) {
+            return res.status(500).json({ success: false, message: "Internal Server Error" });
+        }
         res.status(500).redirect("/admin/category-list");
     }
 };

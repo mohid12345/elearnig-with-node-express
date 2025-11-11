@@ -72,6 +72,7 @@ module.exports.postWishlistPage = async (req, res) => {
 
 module.exports.deleteWishlist = async (req, res) =>{
     try {
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
         const courseId = req.query.courseId;
         const userData = await userCollection.findOne({email : req.user});
         const userId = userData._id;
@@ -81,17 +82,27 @@ module.exports.deleteWishlist = async (req, res) =>{
 
         const result = await wishlistCollection.updateOne(
             { userId : userId},
-            { $pull: { courses: { _id: courseObjectId }}}
+            { $pull: { courses: { courseId: courseObjectId }}}
         );
-        if (result.nModified === 1 ) {
-            console.log("Course removed form the wishlist");
+        if (result.modifiedCount === 1 || result.matchedCount === 1) {
+            console.log("Course removed from the wishlist");
+            if (isAjax) {
+                return res.json({ success: true, message: "Course removed from wishlist" });
+            }
             res.status(200).redirect("/userWishlist");
         } else {
-            console.log("Course not found in the user's cart");
+            console.log("Course not found in the user's wishlist");
+            if (isAjax) {
+                return res.status(404).json({ success: false, message: "Course not found in wishlist" });
+            }
             res.status(404).redirect("/userWishlist");//404 for not found
         }
     } catch(error) {
         console.error(error);
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+        if (isAjax) {
+            return res.status(500).json({ success: false, message: "Internal Server Error" });
+        }
         res.status(500).send("Internal Server Error")
 
     }

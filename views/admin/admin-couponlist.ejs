@@ -160,9 +160,9 @@
                                   <td class="text-center">
                                     <a class="btn btn-sm" href="/admin/edit-coupon/<%= coupon._id%>">Edit</a>
                                     <% if(coupon.status === 'Unblock') {%> 
-                                      <a class="btn btn-md" href="/admin/block-coupon/<%= coupon._id %>">Block</a>
+                                      <a class="btn btn-md js-toggle-coupon" href="/admin/block-coupon/<%= coupon._id %>" data-coupon-id="<%= coupon._id %>">Block</a>
                                       <%} else if (coupon.status === 'Block') {%>
-                                        <a class="btn btn-md" style="background-color: #b61300; color: #fff;" href="/admin/unblock-coupon/<%= coupon._id %>">Unblock</a>
+                                        <a class="btn btn-md js-toggle-coupon" style="background-color: #b61300; color: #fff;" href="/admin/unblock-coupon/<%= coupon._id %>" data-coupon-id="<%= coupon._id %>">Unblock</a>
                                         <%} %>
                                   </td>
                               </tr>
@@ -182,13 +182,61 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
        <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+       <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+       <script src="/js/ajax-utils.js"></script>
         <script>
           $(document).ready(function () {
               new DataTable('#couponTable', {
                   order: [[0, 'desc']] 
               });
+
+              $(document).on('click', '.js-toggle-coupon', function (e) {
+                  e.preventDefault();
+                  var $btn = $(this);
+                  var url = $btn.attr('href');
+                  var couponId = $btn.data('coupon-id');
+
+                  $.ajax({
+                      url: url,
+                      method: 'GET',
+                      headers: {
+                          'Accept': 'application/json',
+                          'X-Requested-With': 'XMLHttpRequest'
+                      }
+                  }).done(function (resp) {
+                      if (resp && resp.success) {
+                          if (resp.status === 'Block') {
+                              $btn
+                                  .removeClass('btn-md')
+                                  .addClass('btn-md')
+                                  .css({'background-color': '#b61300', 'color': '#fff'})
+                                  .text('Unblock')
+                                  .attr('href', '/admin/unblock-coupon/' + resp.couponId);
+                          } else if (resp.status === 'Unblock') {
+                              $btn
+                                  .removeClass('btn-md')
+                                  .addClass('btn-md')
+                                  .css({'background-color': '', 'color': ''})
+                                  .text('Block')
+                                  .attr('href', '/admin/block-coupon/' + resp.couponId);
+                          }
+                          if (typeof Swal !== 'undefined') {
+                              Swal.fire({
+                                  icon: 'success',
+                                  title: 'Coupon status updated',
+                                  showConfirmButton: false,
+                                  timer: 1500
+                              });
+                          }
+                      } else {
+                          alert((resp && resp.message) ? resp.message : 'Operation failed');
+                      }
+                  }).fail(function () {
+                      alert('Request failed. Please try again.');
+                  });
+              });
           });
-         </script>
+          </script>
 
     <script src="/adminAssets/js/vendors/jquery-3.6.0.min.js"></script>
     <script src="/adminAssets/js/vendors/bootstrap.bundle.min.js"></script>
