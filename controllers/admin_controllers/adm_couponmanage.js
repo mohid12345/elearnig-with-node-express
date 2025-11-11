@@ -27,25 +27,42 @@ module.exports.addCoupon = async(req,res) => {
 // save coupon
 module.exports.postCoupon = async(req,res) => {
   try {
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    
     // Validation
     if (!req.body.couponCode || req.body.couponCode.trim() === '') {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Coupon code is required" });
+      }
       return res.status(400).redirect("/admin/add-coupon?error=Coupon code is required");
     }
     
     if (!req.body.discountAmount || isNaN(req.body.discountAmount) || parseFloat(req.body.discountAmount) < 0) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Valid discount amount is required" });
+      }
       return res.status(400).redirect("/admin/add-coupon?error=Valid discount amount is required");
     }
     
     if (!req.body.minimumPurchase || isNaN(req.body.minimumPurchase) || parseFloat(req.body.minimumPurchase) < 0) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Valid minimum purchase is required" });
+      }
       return res.status(400).redirect("/admin/add-coupon?error=Valid minimum purchase is required");
     }
     
     if (!req.body.expiryDate) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Expiry date is required" });
+      }
       return res.status(400).redirect("/admin/add-coupon?error=Expiry date is required");
     }
     
     const expiryDate = new Date(req.body.expiryDate);
     if (expiryDate < new Date()) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Expiry date must be in the future" });
+      }
       return res.status(400).redirect("/admin/add-coupon?error=Expiry date must be in the future");
     }
 
@@ -54,6 +71,9 @@ module.exports.postCoupon = async(req,res) => {
     // Check if coupon code already exists
     const existingCoupon = await couponCollection.findOne({ couponCode: couponCode });
     if (existingCoupon) {
+      if (isAjax) {
+        return res.status(409).json({ success: false, message: "Coupon code already exists" });
+      }
       return res.status(409).redirect("/admin/add-coupon?error=Coupon code already exists");
     }
     
@@ -66,9 +86,17 @@ module.exports.postCoupon = async(req,res) => {
       status: req.body.status || 'Unblock',
     })
     
+    if (isAjax) {
+      const coupons = await couponCollection.find();
+      return res.json({ success: true, message: "Coupon created successfully", coupons });
+    }
     res.redirect("/admin/coupon-list")
   }catch(error){
     console.error("Error in postCoupon: ", error);
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    if (isAjax) {
+      return res.status(500).json({ success: false, message: "Internal server error" });
+    }
     res.status(500).redirect("/admin/add-coupon?error=Internal server error");
   }
 }
@@ -88,34 +116,57 @@ module.exports.editCoupon = async(req,res) => {
 module.exports.postEditcoupon = async(req,res) => {
   try{
     const couponId = req.params.couponId
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    
     if (!couponId || !mongoose.Types.ObjectId.isValid(couponId)) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Invalid coupon ID" });
+      }
       return res.status(400).redirect("/admin/coupon-list");
     }
     
     const coupon = await couponCollection.findById(couponId)
     if (!coupon) {
+      if (isAjax) {
+        return res.status(404).json({ success: false, message: "Coupon not found" });
+      }
       return res.status(404).redirect("/admin/coupon-list");
     }
     
     // Validation
     if (!req.body.couponCode || req.body.couponCode.trim() === '') {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Coupon code is required" });
+      }
       return res.status(400).redirect(`/admin/edit-coupon/${couponId}?error=Coupon code is required`);
     }
     
     if (!req.body.discountAmount || isNaN(req.body.discountAmount) || parseFloat(req.body.discountAmount) < 0) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Valid discount amount is required" });
+      }
       return res.status(400).redirect(`/admin/edit-coupon/${couponId}?error=Valid discount amount is required`);
     }
     
     if (!req.body.minimumPurchase || isNaN(req.body.minimumPurchase) || parseFloat(req.body.minimumPurchase) < 0) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Valid minimum purchase is required" });
+      }
       return res.status(400).redirect(`/admin/edit-coupon/${couponId}?error=Valid minimum purchase is required`);
     }
     
     if (!req.body.expiryDate) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Expiry date is required" });
+      }
       return res.status(400).redirect(`/admin/edit-coupon/${couponId}?error=Expiry date is required`);
     }
     
     const expiryDate = new Date(req.body.expiryDate);
     if (expiryDate < new Date()) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Expiry date must be in the future" });
+      }
       return res.status(400).redirect(`/admin/edit-coupon/${couponId}?error=Expiry date must be in the future`);
     }
     
@@ -127,9 +178,17 @@ module.exports.postEditcoupon = async(req,res) => {
     coupon.status = req.body.status || 'Unblock';
     await coupon.save();
 
+    if (isAjax) {
+      const coupons = await couponCollection.find();
+      return res.json({ success: true, message: "Coupon updated successfully", coupons });
+    }
     res.redirect("/admin/coupon-list")
   }catch(error){
     console.error("Error in postEditcoupon: ", error);
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    if (isAjax) {
+      return res.status(500).json({ success: false, message: "Internal server error" });
+    }
     res.status(500).redirect("/admin/coupon-list");
   }
 }
@@ -138,10 +197,35 @@ module.exports.postEditcoupon = async(req,res) => {
 module.exports.blockCoupon = async (req,res) => {
   try {
     const couponId = req.params.couponId
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    
+    if (!couponId || !mongoose.Types.ObjectId.isValid(couponId)) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Invalid coupon ID" });
+      }
+      return res.status(400).redirect('/admin/coupon-list');
+    }
+    
+    const coupon = await couponCollection.findById(couponId);
+    if (!coupon) {
+      if (isAjax) {
+        return res.status(404).json({ success: false, message: "Coupon not found" });
+      }
+      return res.status(404).redirect('/admin/coupon-list');
+    }
+    
     const updatedStatus = await couponCollection.updateOne({_id: couponId}, {$set: {status: "Block"}})
+    if (isAjax) {
+      return res.json({ success: true, status: "Block", couponId: couponId });
+    }
     res.redirect('/admin/coupon-list')
   } catch (error) {
     console.error(error)
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    if (isAjax) {
+      return res.status(500).json({ success: false, message: "Server error" });
+    }
+    res.status(500).redirect('/admin/coupon-list')
   }
 }
 
@@ -149,9 +233,34 @@ module.exports.blockCoupon = async (req,res) => {
 module.exports.unblockCoupon = async (req,res) => {
   try {
     const couponId = req.params.couponId
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    
+    if (!couponId || !mongoose.Types.ObjectId.isValid(couponId)) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Invalid coupon ID" });
+      }
+      return res.status(400).redirect('/admin/coupon-list');
+    }
+    
+    const coupon = await couponCollection.findById(couponId);
+    if (!coupon) {
+      if (isAjax) {
+        return res.status(404).json({ success: false, message: "Coupon not found" });
+      }
+      return res.status(404).redirect('/admin/coupon-list');
+    }
+    
     const updatedStatus = await couponCollection.updateOne({_id: couponId}, {$set: {status: "Unblock"}})
+    if (isAjax) {
+      return res.json({ success: true, status: "Unblock", couponId: couponId });
+    }
     res.redirect('/admin/coupon-list')
   } catch (error) {
     console.error(error)
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    if (isAjax) {
+      return res.status(500).json({ success: false, message: "Server error" });
+    }
+    res.status(500).redirect('/admin/coupon-list')
   }
 }

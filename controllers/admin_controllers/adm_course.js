@@ -159,15 +159,34 @@ module.exports.postCourseVideo = async (req, res) => {
 module.exports.deleteCourse = async (req, res) => {
     try {
         const courseId = req.params.courseId;
-        console.log(courseId);
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+        
+        if (!courseId || !mongoose.Types.ObjectId.isValid(courseId)) {
+            if (isAjax) {
+                return res.status(400).json({ success: false, message: "Invalid course ID" });
+            }
+            return res.status(400).redirect("/admin/course-list");
+        }
+        
         const result = await courseCollection.deleteOne({ _id: courseId });
         if (result.deletedCount === 1) {
+            if (isAjax) {
+                return res.json({ success: true, message: "Course deleted successfully" });
+            }
             res.redirect("/admin/course-list");
         } else {
-            res.status(404).send("Category not found");
+            if (isAjax) {
+                return res.status(404).json({ success: false, message: "Course not found" });
+            }
+            res.status(404).send("Course not found");
         }
     } catch (error) {
         console.error(error);
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+        if (isAjax) {
+            return res.status(500).json({ success: false, message: "Internal Server Error" });
+        }
+        res.status(500).redirect("/admin/course-list");
     }
 };
 
@@ -186,21 +205,39 @@ module.exports.editCourse = async (req, res) => {
 //saving edited details into the db
 module.exports.updateCourse = async (req, res) => {
     try {
-        // console.log(editId.courseName)
         const editId = req.params.courseId;
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+        
+        if (!editId || !mongoose.Types.ObjectId.isValid(editId)) {
+            if (isAjax) {
+                return res.status(400).json({ success: false, message: "Invalid course ID" });
+            }
+            return res.status(400).redirect("/admin/course-list");
+        }
+        
         const existingCourse = await courseCollection.findById(editId);
+        if (!existingCourse) {
+            if (isAjax) {
+                return res.status(404).json({ success: false, message: "Course not found" });
+            }
+            return res.status(404).redirect("/admin/course-list");
+        }
 
         const { courseName, courseDiscription, courseCategory, courseBrand, courseAmount, courseSize, courseStock } =
             req.body;
 
-        // Get newly uploaded photos
-        const courseImg = req.files;
-        const newPhotos = courseImg.map((element) => ({ name: element.filename, path: element.path }));
-        const picPaths = newPhotos.map((photo) => photo.path);
-        // Include old photos that weren't edited
-        const updatedPhotos = existingCourse.courseImg.map((oldPhoto, index) =>
-            picPaths[index] ? picPaths[index] : oldPhoto
-        );
+        // Get newly uploaded photos if any
+        let updatedPhotos = existingCourse.courseImg;
+        if (req.files && Array.isArray(req.files) && req.files.length > 0) {
+            const courseImg = req.files;
+            const newPhotos = courseImg.map((element) => ({ name: element.filename, path: element.path }));
+            const picPaths = newPhotos.map((photo) => photo.path);
+            // Include old photos that weren't edited
+            updatedPhotos = existingCourse.courseImg.map((oldPhoto, index) =>
+                picPaths[index] ? picPaths[index] : oldPhoto
+            );
+        }
+        
         const updatedData = {
             courseName,
             courseDiscription,
@@ -212,10 +249,17 @@ module.exports.updateCourse = async (req, res) => {
             courseImg: updatedPhotos,
         };
         const updatedCourse = await courseCollection.findByIdAndUpdate(editId, updatedData, { new: true });
-        const successMessage = "Course updated successfully";
+        
+        if (isAjax) {
+            return res.json({ success: true, message: "Course updated successfully", course: updatedCourse });
+        }
         res.redirect("/admin/course-list");
     } catch (error) {
         console.log(error);
+        const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+        if (isAjax) {
+            return res.status(500).json({ success: false, message: "An error occurred while updating the course" });
+        }
         res.redirect("/admin/edit-course", { error: "An error occurred while updating the course, please try again" });
     }
 };

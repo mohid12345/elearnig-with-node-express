@@ -20,20 +20,35 @@ try {
 module.exports.blockCreator = async(req,res)=>{
   try{
     const Idcreator = req.params.creatorId
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    
     if (!Idcreator || !mongoose.Types.ObjectId.isValid(Idcreator)) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Invalid creator ID" });
+      }
       return res.status(400).redirect("/admin/admin-creatormanage")
     }
     
     const creator = await creatorCollection.findById(Idcreator)
     if (!creator) {
+      if (isAjax) {
+        return res.status(404).json({ success: false, message: "Creator not found" });
+      }
       return res.status(404).redirect("/admin/admin-creatormanage")
     }
     
     await creatorCollection.updateOne({_id:Idcreator},{$set:{status:"Block"}})
+    if (isAjax) {
+      return res.json({ success: true, status: "Block", creatorId: Idcreator });
+    }
     res.redirect("/admin/admin-creatormanage")
   }
   catch(error){
     console.error("Error in blockCreator:", error)
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    if (isAjax) {
+      return res.status(500).json({ success: false, message: "Server error" });
+    }
     res.status(500).redirect("/admin/admin-creatormanage")
   }
 }
@@ -42,19 +57,34 @@ module.exports.blockCreator = async(req,res)=>{
 module.exports.unblockCreator = async(req,res)=>{
   try{
     const Idcreator = req.params.creatorId
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    
     if (!Idcreator || !mongoose.Types.ObjectId.isValid(Idcreator)) {
+      if (isAjax) {
+        return res.status(400).json({ success: false, message: "Invalid creator ID" });
+      }
       return res.status(400).redirect("/admin/admin-creatormanage")
     }
     
     const creator = await creatorCollection.findById(Idcreator)
     if (!creator) {
+      if (isAjax) {
+        return res.status(404).json({ success: false, message: "Creator not found" });
+      }
       return res.status(404).redirect("/admin/admin-creatormanage")
     }
     
     await creatorCollection.updateOne({_id: Idcreator},{$set:{status:"unblocked"}})
+    if (isAjax) {
+      return res.json({ success: true, status: "unblocked", creatorId: Idcreator });
+    }
     res.redirect("/admin/admin-creatormanage")
   } catch(error) {
     console.error("Error in unblockCreator:", error)
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    if (isAjax) {
+      return res.status(500).json({ success: false, message: "Server error" });
+    }
     res.status(500).redirect("/admin/admin-creatormanage")
   }
 }

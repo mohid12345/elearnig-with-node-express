@@ -138,6 +138,7 @@ module.exports.getSalesReport = async(req, res) => {
 //sales report filtering
 module.exports.filterSales = async(req,res) => {
   try {
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
     const startDate = req.body.startDate
     const endDate = req.body.endDate
     // console.log("2222222222: ",startDate, endDate);
@@ -147,8 +148,16 @@ module.exports.filterSales = async(req,res) => {
       createdAt: { $gte: startDate, $lte: endDate },
     });
 
+    if (isAjax) {
+      return res.json({ success: true, orderData });
+    }
     res.render("admin-salesreport", { orderData });
   } catch(error) {
     console.log("Error: ", error)
+    const isAjax = req.xhr || (req.headers && (req.headers["x-requested-with"] === "XMLHttpRequest" || (req.headers.accept && req.headers.accept.includes("application/json"))));
+    if (isAjax) {
+      return res.status(500).json({ success: false, message: "Internal server error" });
+    }
+    res.status(500).render("admin-salesreport", { orderData: [] });
   }
 }
